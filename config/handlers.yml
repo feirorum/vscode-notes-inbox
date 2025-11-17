@@ -1,0 +1,10 @@
+# List of handlers in priority order
+# Each handler matches URL patterns and routes to appropriate ingest logic
+
+handlers:
+  - name: podcast_generic
+    # Matches common podcast URLs (YouTube, Spotify, Apple Podcasts, etc.)
+    pattern: "https?://(www\\.)?(youtube\\.com/watch|youtu\\.be|open\\.spotify\\.com/(episode|show)|podcasts\\.apple\\.com)"
+    handler_path: "handlers/podcast_generic/handler.py"
+    prompt_path: "handlers/podcast_generic/PROMPT.transcript_to_learnings.md"
+    description: "Generic podcast/video transcript handler"
