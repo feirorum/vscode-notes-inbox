@@ -1,10 +1,44 @@
 # List of handlers in priority order
-# Each handler matches URL patterns and routes to appropriate ingest logic
+# Handlers are checked in the order listed - first match wins
+# Each handler can match URL patterns or content patterns
 
 handlers:
+  # URL-based handlers (checked first)
   - name: podcast_generic
     # Matches common podcast URLs (YouTube, Spotify, Apple Podcasts, etc.)
     pattern: "https?://(www\\.)?(youtube\\.com/watch|youtu\\.be|open\\.spotify\\.com/(episode|show)|podcasts\\.apple\\.com)"
     handler_path: "handlers/podcast_generic/handler.py"
     prompt_path: "handlers/podcast_generic/PROMPT.transcript_to_learnings.md"
     description: "Generic podcast/video transcript handler"
+    type: "url"
+
+  - name: article_web
+    # Matches article URLs from blogs, Medium, Substack, news sites, etc.
+    pattern: "https?://(www\\.)?(medium\\.com|.*\\.substack\\.com|dev\\.to|arxiv\\.org|github\\.com/.*/blob|blog\\.|nytimes\\.com|guardian\\.com|washingtonpost\\.com|bbc\\.)"
+    handler_path: "handlers/article_web/handler.py"
+    prompt_path: "handlers/article_web/PROMPT.article_to_learnings.md"
+    description: "Web article and blog post handler"
+    type: "url"
+
+  # Content-based handlers (for non-URL content)
+  # These require the file to be processed with --handler flag or content detection
+  - name: meeting_notes
+    pattern: "(meeting|agenda|attendees|action items)"
+    handler_path: "handlers/meeting_notes/handler.py"
+    prompt_path: "handlers/meeting_notes/PROMPT.meeting_to_learnings.md"
+    description: "Meeting notes and discussion records"
+    type: "content"
+
+  - name: person_notes
+    pattern: "(contact|linkedin\\.com/in|email:.*@|phone:)"
+    handler_path: "handlers/person_notes/handler.py"
+    prompt_path: "handlers/person_notes/PROMPT.person_to_learnings.md"
+    description: "Notes about people and professional contacts"
+    type: "content"
+
+  - name: transcription
+    pattern: "(transcript|transcription|\\*\\*[A-Z][a-z]+:\\*\\*|Speaker [0-9]+:)"
+    handler_path: "handlers/transcription/handler.py"
+    prompt_path: "handlers/transcription/PROMPT.transcription_to_learnings.md"
+    description: "Interview and conversation transcriptions"
+    type: "content"

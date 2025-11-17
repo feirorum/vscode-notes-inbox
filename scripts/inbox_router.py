@@ -89,9 +89,21 @@ class InboxRouter:
     def match_handler(self, url: str) -> Dict[str, Any]:
         """Match URL against handler patterns."""
         for handler in self.handlers:
-            pattern = handler['pattern']
-            if re.search(pattern, url):
-                return handler
+            # Only match URL-type handlers here
+            if handler.get('type') == 'url':
+                pattern = handler['pattern']
+                if re.search(pattern, url):
+                    return handler
+        return None
+
+    def match_content_handler(self, content: str) -> Dict[str, Any]:
+        """Match content against content-based handler patterns."""
+        for handler in self.handlers:
+            # Only match content-type handlers
+            if handler.get('type') == 'content':
+                pattern = handler['pattern']
+                if re.search(pattern, content, re.IGNORECASE | re.MULTILINE):
+                    return handler
         return None
 
     def load_handler_module(self, handler_path: str):
@@ -119,59 +131,101 @@ class InboxRouter:
 
         print(f"\n{'[DRY RUN] ' if dry_run else ''}Processing: {file_path}")
 
-        urls = self.extract_urls_from_file(file_path)
-
-        if not urls:
-            print(f"  No URLs found in {file_path}")
+        # Read full file content
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                file_content = f.read()
+        except Exception as e:
+            print(f"  ❌ Error reading file: {e}")
+            results["errors"] += 1
             return results
 
-        print(f"  Found {len(urls)} URL(s)")
+        # First, try URL-based routing
+        urls = self.extract_urls_from_file(file_path)
 
-        for line_num, line, url in urls:
-            if self.debug:
-                print(f"\n  Line {line_num}: {url}")
+        if urls:
+            print(f"  Found {len(urls)} URL(s)")
 
-            handler_config = self.match_handler(url)
+            for line_num, line, url in urls:
+                if self.debug:
+                    print(f"\n  Line {line_num}: {url}")
 
-            if not handler_config:
-                print(f"  ⚠️  Unknown format: {url}")
-                self.unknown_formats.append({
-                    "file": str(file_path),
-                    "line": line_num,
-                    "url": url,
-                    "line_text": line
-                })
-                results["unknown"] += 1
-                continue
+                handler_config = self.match_handler(url)
 
-            print(f"  ✓ Matched handler: {handler_config['name']}")
-
-            if dry_run:
-                print(f"    [Would process with {handler_config['handler_path']}]")
-                results["processed"] += 1
-                continue
-
-            # Load and execute handler
-            try:
-                handler_module = self.load_handler_module(handler_config['handler_path'])
-                result = handler_module.ingest(line, str(file_path))
-
-                if result["status"] == "ok":
-                    print(f"  ✅ Success: {result.get('notes', '')}")
-                    print(f"     Output: {result['raw_output_path']}")
-                    results["processed"] += 1
-                    results["details"].append({
+                if not handler_config:
+                    print(f"  ⚠️  Unknown URL format: {url}")
+                    self.unknown_formats.append({
+                        "file": str(file_path),
+                        "line": line_num,
                         "url": url,
-                        "handler": handler_config['name'],
-                        "output": result['raw_output_path']
+                        "line_text": line
                     })
-                else:
-                    print(f"  ❌ Error: {result.get('notes', 'Unknown error')}")
+                    results["unknown"] += 1
+                    continue
+
+                print(f"  ✓ Matched handler: {handler_config['name']}")
+
+                if dry_run:
+                    print(f"    [Would process with {handler_config['handler_path']}]")
+                    results["processed"] += 1
+                    continue
+
+                # Load and execute handler
+                try:
+                    handler_module = self.load_handler_module(handler_config['handler_path'])
+                    result = handler_module.ingest(line, str(file_path))
+
+                    if result["status"] == "ok":
+                        print(f"  ✅ Success: {result.get('notes', '')}")
+                        print(f"     Output: {result['raw_output_path']}")
+                        results["processed"] += 1
+                        results["details"].append({
+                            "url": url,
+                            "handler": handler_config['name'],
+                            "output": result['raw_output_path']
+                        })
+                    else:
+                        print(f"  ❌ Error: {result.get('notes', 'Unknown error')}")
+                        results["errors"] += 1
+
+                except Exception as e:
+                    print(f"  ❌ Exception processing URL: {e}")
                     results["errors"] += 1
 
-            except Exception as e:
-                print(f"  ❌ Exception processing URL: {e}")
-                results["errors"] += 1
+        # Second, try content-based routing (if no URLs or after URL processing)
+        content_handler = self.match_content_handler(file_content)
+
+        if content_handler and results["processed"] == 0:
+            # Only process with content handler if no URLs were successfully processed
+            print(f"  ✓ Matched content handler: {content_handler['name']}")
+
+            if dry_run:
+                print(f"    [Would process with {content_handler['handler_path']}]")
+                results["processed"] += 1
+            else:
+                try:
+                    handler_module = self.load_handler_module(content_handler['handler_path'])
+                    result = handler_module.ingest(file_content, str(file_path))
+
+                    if result["status"] == "ok":
+                        print(f"  ✅ Success: {result.get('notes', '')}")
+                        print(f"     Output: {result['raw_output_path']}")
+                        results["processed"] += 1
+                        results["details"].append({
+                            "content_type": content_handler['name'],
+                            "handler": content_handler['name'],
+                            "output": result['raw_output_path']
+                        })
+                    else:
+                        print(f"  ❌ Error: {result.get('notes', 'Unknown error')}")
+                        results["errors"] += 1
+
+                except Exception as e:
+                    print(f"  ❌ Exception processing content: {e}")
+                    results["errors"] += 1
+
+        elif not urls and not content_handler:
+            print(f"  ℹ️  No URLs or matching content patterns found")
 
         return results
 
