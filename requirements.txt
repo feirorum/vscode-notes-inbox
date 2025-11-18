@@ -1,0 +1,24 @@
+# VSCode Notes Inbox Requirements
+
+# Core dependencies
+pyyaml>=6.0
+
+# Optional dependencies for extended functionality
+# Uncomment as needed:
+
+# For web scraping/fetching
+# requests>=2.31.0
+# beautifulsoup4>=4.12.0
+
+# For PDF handling
+# pypdf2>=3.0.0
+
+# For audio transcription (if using Whisper)
+# openai-whisper>=20230314
+
+# For YouTube transcript fetching
+# youtube-transcript-api>=0.6.0
+
+# For better CLI output
+# rich>=13.0.0
+# click>=8.1.0
